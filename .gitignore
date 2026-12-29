@@ -1,0 +1,22 @@
+# build output
+build/
+*.elf
+*.nds
+*.ds.gba
+*.map
+*.d
+
+# host preview / test output
+/preview
+/preview.exe
+*.ppm
+*.o
+
+# editor / OS junk
+.vscode/
+.idea/
+.DS_Store
+*.swp
+
+# python
+__pycache__/

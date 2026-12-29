@@ -1,0 +1,96 @@
+name: Build NDS ROM
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Host checks (discrepancy engine / 4 endings / save / pet link / Johab 11,172 syllables)
+        run: |
+          gcc -std=c99 -O2 -Wall -Wextra -Werror -o preview tools/preview.c source/game.c source/gfx.c
+          ./preview checks
+          ./preview fuzz 20000
+          python3 tools/check_kr_font.py
+          gcc -std=c99 -O2 -Wall -Wextra -Werror -DARM9 -I tools/nds_stub -c source/main.c -o main_check.o
+
+      - name: Build ROM with devkitARM (devkitpro/devkitarm)
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            devkitpro/devkitarm:latest \
+            make -j"$(nproc)"
+
+      - name: Verify ROM output
+        run: |
+          test -s bug-csi-ds.nds
+          ls -l bug-csi-ds.nds
+          sha256sum bug-csi-ds.nds | tee bug-csi-ds.nds.sha256
+
+      - name: Upload ROM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bug-csi-ds-nds
+          path: |
+            bug-csi-ds.nds
+            bug-csi-ds.nds.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub Release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: BUG CSI DS ${{ github.ref_name }} — 버그 감식반 DS
+          files: |
+            bug-csi-ds.nds
+            bug-csi-ds.nds.sha256
+          body: |
+            ## 🕵️ BUG CSI DS ${{ github.ref_name }} — 버그 감식반 DS
+
+            devkitARM + libnds v2로 자동 빌드된 `.nds` 홈브루 ROM입니다.
+            "Papers, Please" 감성의 앱 스토어 심사관 게임 — 정보서와 증명서를 대조해
+            오타 앱명 · v1.0.0 금지 · 유효기간 만료 · 플랫폼 불일치 · **타이머 3 사용** ·
+            SHA-256 불일치 · 용량 이상 · **버퍼 오버플로우(0:040승 11패)** 8가지 규칙을
+            찾아내 초록 **`[승인]`** / 빨간 **`[반려]`** 도장을 쾅 찍으세요!
+
+            ### 내려받기
+            - **`bug-csi-ds.nds`** — ROM 본체 (TWiLight Menu++ 등에서 실행)
+            - `bug-csi-ds.nds.sha256` — 체크섬
+
+            ### DSi에 넣는 방법 (TWiLight Menu++)
+            1. 위 `.nds` 파일을 내려받습니다.
+            2. SD카드의 `sd:/roms/nds/` 폴더에 복사합니다. (폴더가 없으면 만드세요)
+            3. DSi에서 TWiLight Menu++를 실행하고 목록에서 **BUG CSI DS**를 선택합니다.
+
+            에뮬레이터(melonDS, DeSmuME, Lemuroid 등)에서는 파일을 열기만 하면 됩니다.
+
+            ### 게임 내용
+            - **5일 캠페인** (34명 심사, 일자별 규정 2→3→4→6→8개 해금) + Day 5 클리어 후 **무한 심사 모드**
+            - **신청자 7인 픽셀 초상화**: 트래버 / 권팝님 / 오타 봇 / 420 고양이 / -2어 / 버그 요정 / 조선 전기 선비
+            - **심사 책상 3탭**: 정보(신청서) · 증명(등록부) · 규칙(오늘의 심사 규정) — 행 탭 하이라이트 + `의심!` 핀
+            - **도장 연출**: 화면 흔들림 + 잉크 스탬프 + PSG `쿵!` / 콤보 x2·x3 / 오판 시 놓친 규칙 한 줄 이유
+            - **뇌물 이벤트**: 420 고양이의 `"420 코인 드릴 테니 통과 좀!"` → `[받기]`(+42코인) / `[거절]`
+            - **엔딩 4종**: 완벽 감식관 / 뇌물 재벌 / 해고 / 숨은 **황금 420**(타이틀 `L+R+X+Y`)
+            - **SD 세이브** `bug_csi.sav` (BCSI 매직 + CRC32): 최고 일차·최고 점수·엔딩 비트마스크·총 승인/반려/뇌물·음소거·황금 420 모드
+            - **TREVOR PET DS 읽기 전용 연동**: `trevor_pet.sav`가 있으면 심사관 신분증 배지에 주인 이름(`권은우님`)과 펫 형태(`우주 트래버`) 표시
+
+            ### 조작
+            - **터치**: 탭 전환, 행 선택/의심 핀, `[승인]`/`[반려]`/`[받기]`/`[거절]`
+            - **L / R**: 탭 전환 · **십자키**: 커서 이동 · **A**: 의심 핀/계속 · **X**: 승인(받기) · **Y**: 반려(거절)
+            - **START**: 일시정지 · **SELECT**: 소리 ON/OFF · 타이틀 **L+R+X+Y**: 황금 420 모드
+
+            자세한 설명은 [README](https://github.com/${{ github.repository }}#readme)를 참고하세요.
+          generate_release_notes: false
