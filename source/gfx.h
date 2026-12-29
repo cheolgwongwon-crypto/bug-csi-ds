@@ -16,7 +16,12 @@
 
 #define PIX15(r, g, b) ((uint16_t)(0x8000u | ((r) & 31u) | (((g) & 31u) << 5) | (((b) & 31u) << 10)))
 /* 8-bit-per-channel colour helper: RGB8(0xA9, 0xE3, 0xD8) */
+/* libnds (nds/arm9/video.h) already defines RGB8 with the same bit layout, so
+ * only define ours when it is not already present (avoids -Werror redefinition
+ * when main.c includes <nds.h> before gfx.h). */
+#ifndef RGB8
 #define RGB8(r, g, b) PIX15(((r) >> 3), ((g) >> 3), ((b) >> 3))
+#endif
 #define RGB_OPAQUE 0x8000u
 
 /* Clamp int to [lo, hi] */
